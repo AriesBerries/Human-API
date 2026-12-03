@@ -1,0 +1,163 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  clampMaxHops,
+  evaluateHandoff,
+  extractNewReply,
+  isNoise
+} from "../relay.js";
+
+const ready = {
+  lastForwarded: "",
+  hopCount: 0,
+  maxHops: 4,
+  composerText: "",
+  paused: false,
+  stopped: false
+};
+
+test("extracts the new trailing reply", () => {
+  const previous = "Old greeting\n\nOld answer";
+  const current = `${previous}\n\nWhat time is it?\n\nIt is four in the afternoon.`;
+  assert.equal(
+    extractNewReply(previous, current, ""),
+    "What time is it?\n\nIt is four in the afternoon."
+  );
+});
+
+test("drops the pasted echo and keeps the reply", () => {
+  const previous = "Old thread";
+  const inserted = "Please summarize this thread for me in one paragraph.";
+  const current = `${previous}\n\n${inserted}\n\nHere is a one paragraph summary of the thread.`;
+  assert.equal(
+    extractNewReply(previous, current, inserted),
+    "Here is a one paragraph summary of the thread."
+  );
+});
+
+test("ignores a delta that is only the pasted text", () => {
+  const previous = "Old thread";
+  const inserted = "Please summarize this thread for me.";
+  const current = `${previous}\n\n${inserted}`;
+  assert.equal(extractNewReply(previous, current, inserted), "");
+});
+
+test("keeps a multi-paragraph reply after the echo", () => {
+  const previous = "History";
+  const inserted = "Write two short paragraphs about rain.";
+  const current = `${previous}\n\n${inserted}\n\nRain arrived after lunch.\n\nThe street was shining by evening.`;
+  assert.equal(
+    extractNewReply(previous, current, inserted),
+    "Rain arrived after lunch.\n\nThe street was shining by evening."
+  );
+});
+
+test("returns nothing when the page text did not grow", () => {
+  assert.equal(extractNewReply("Same text", "Same text", ""), "");
+  assert.equal(extractNewReply("Longer previous text", "Short", ""), "");
+});
+
+test("treats button labels and tiny fragments as noise", () => {
+  assert.equal(isNoise("Copy"), true);
+  assert.equal(isNoise("Stop"), true);
+  assert.equal(isNoise("Yes"), true);
+  assert.equal(extractNewReply("Before", "Before\n\nCopy", ""), "");
+  assert.equal(isNoise("All set."), false);
+});
+
+test("stops at the hop limit and clamps the maximum to 20", () => {
+  assert.equal(clampMaxHops(0), 1);
+  assert.equal(clampMaxHops(4.2), 4);
+  assert.equal(clampMaxHops(99), 20);
+  assert.equal(clampMaxHops("nope"), 4);
+
+  const blocked = evaluateHandoff({
+    ...ready,
+    reply: "This reply is long enough to forward.",
+    hopCount: 4,
+    maxHops: 4
+  });
+  assert.deepEqual(blocked, { action: "stop", reason: "hop-limit" });
+
+  const allowed = evaluateHandoff({
+    ...ready,
+    reply: "This reply is long enough to forward.",
+    hopCount: 3,
+    maxHops: 4
+  });
+  assert.equal(allowed.action, "forward");
+});
+
+test("stops when the next reply repeats the text just sent", () => {
+  const reply = "The same paragraph sent a moment ago.";
+  const decision = evaluateHandoff({
+    ...ready,
+    reply,
+    lastForwarded: `  ${reply}  `
+  });
+  assert.deepEqual(decision, { action: "stop", reason: "duplicate" });
+});
+
+test("refuses to overwrite a composer that already has text", () => {
+  const decision = evaluateHandoff({
+    ...ready,
+    reply: "A finished reply from the other chat.",
+    composerText: "I was still typing this"
+  });
+  assert.deepEqual(decision, { action: "stop", reason: "dirty-composer" });
+});
+
+test("forwards when the other composer is empty", () => {
+  const decision = evaluateHandoff({
+    ...ready,
+    reply: "A finished reply from the other chat.",
+    composerText: "   "
+  });
+  assert.equal(decision.action, "forward");
+  assert.equal(decision.text, "A finished reply from the other chat.");
+});
+
+test("pause holds a ready reply, and stop ends the loop", () => {
+  const reply = "A finished reply from the other chat.";
+  assert.equal(evaluateHandoff({ ...ready, reply, paused: true }).action, "wait");
+  assert.deepEqual(evaluateHandoff({ ...ready, reply, stopped: true }), {
+    action: "stop",
+    reason: "stopped"
+  });
+});
+
+test("waits while a reply is still missing", () => {
+  assert.equal(evaluateHandoff({ ...ready, reply: "" }).reason, "no-reply");
+  assert.equal(evaluateHandoff({ ...ready, reply: "Copy" }).reason, "no-reply");
+});
+
+test("a two-hop exchange forwards twice and then stops on a repeat", () => {
+  const firstPrompt = "What is a good name for a small bridge?";
+  const firstReply = "Call it Span. It is short and easy to remember.";
+  const secondReply = "Span works. I would use it as the product name.";
+  const tabAPrevious = "Earlier note";
+  const tabACurrent = `${tabAPrevious}\n\n${firstPrompt}\n\n${firstReply}`;
+  const outbound = extractNewReply(tabAPrevious, tabACurrent, "");
+  const firstHop = evaluateHandoff({ ...ready, reply: outbound, hopCount: 0 });
+  assert.equal(firstHop.action, "forward");
+
+  const tabBPrevious = "Other history";
+  const tabBCurrent = `${tabBPrevious}\n\n${outbound}\n\n${secondReply}`;
+  const returnReply = extractNewReply(tabBPrevious, tabBCurrent, outbound);
+  const secondHop = evaluateHandoff({
+    ...ready,
+    reply: returnReply,
+    hopCount: 1,
+    lastForwarded: firstHop.text
+  });
+  assert.equal(secondHop.action, "forward");
+  assert.equal(secondHop.text, secondReply);
+
+  const repeated = evaluateHandoff({
+    ...ready,
+    reply: secondReply,
+    hopCount: 2,
+    lastForwarded: secondHop.text
+  });
+  assert.equal(repeated.reason, "duplicate");
+});

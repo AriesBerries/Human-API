@@ -1,0 +1,40 @@
+name: Install problem
+description: Load unpacked failed, the icon is missing, or the two tabs are unclear.
+title: "Install: "
+labels:
+  - install
+body:
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did it stop?
+      options:
+        - Developer mode or Load unpacked
+        - Manifest file is missing
+        - Permission warning
+        - Icon or dashboard never opens
+        - My chat tab is not in the list
+        - I cannot tell which two tabs are linked
+        - Something else during install
+    validations:
+      required: true
+  - type: textarea
+    id: folder
+    attributes:
+      label: Which folder did you select?
+      description: The path is enough. Do not attach the whole project.
+      placeholder: C:\Users\me\Human-API-main
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 on Windows
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: What did the page say?
+      description: Quote the error. Leave out chat text, cookies, and tokens.

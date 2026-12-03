@@ -1,0 +1,18 @@
+{
+  "name": "human-api",
+  "version": "0.1.0",
+  "description": "Link two Chrome chat tabs so each finished reply is sent to the other tab.",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AriesBerries/Human-API.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/relay.test.js"
+  }
+}

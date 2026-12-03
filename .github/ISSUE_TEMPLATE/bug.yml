@@ -1,0 +1,46 @@
+name: Bug
+description: The two tabs were linked, and a reply was not forwarded correctly.
+title: "Bug: "
+labels:
+  - bug
+body:
+  - type: input
+    id: sites
+    attributes:
+      label: The two sites
+      description: Names and hosts are enough. Example, claude.ai and copilot.microsoft.com.
+      placeholder: claude.ai and claude.ai
+    validations:
+      required: true
+  - type: dropdown
+    id: tags
+    attributes:
+      label: Were the A and B tags visible?
+      options:
+        - Both tags visible and they matched the dashboard
+        - Only one tag
+        - No tags
+        - I have not updated to a version that shows tags
+    validations:
+      required: true
+  - type: input
+    id: status
+    attributes:
+      label: Dashboard status line
+      placeholder: Watching tabs A and B. Forwards: 0 of 4.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Describe the handoff. Do not paste the chat, a cookie, or a token.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 on Windows
+    validations:
+      required: true

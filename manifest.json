@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Human API",
+  "version": "0.1.0",
+  "description": "Link two Chrome chat tabs so each finished reply is sent to the other tab.",
+  "permissions": ["storage", "scripting", "tabs"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Human API"
+  },
+  "options_ui": {
+    "page": "dashboard.html",
+    "open_in_tab": true
+  }
+}
