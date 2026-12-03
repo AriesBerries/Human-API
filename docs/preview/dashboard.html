@@ -11,9 +11,14 @@
   </head>
   <body>
     <main>
-      <header>
-        <p class="eyebrow">Beta · local Chrome extension</p>
-        <h1>Human API</h1>
+      <header class="masthead">
+        <div class="brand">
+          <div class="mark" aria-hidden="true"><span class="mark-a">A</span><span class="mark-b">B</span></div>
+          <div>
+            <p class="eyebrow">Beta · local Chrome extension</p>
+            <h1>Human API</h1>
+          </div>
+        </div>
         <p class="lede">Link two open chats. When one finishes a reply, that text is typed into the other chat and sent. Then the same thing happens in reverse.</p>
       </header>
       <section class="panel">
@@ -33,7 +38,7 @@
           <button type="button" class="primary">Link</button>
           <button type="button">Pause</button>
           <button type="button" disabled>Resume</button>
-          <button type="button">Stop</button>
+          <button type="button" class="danger">Stop</button>
           <button type="button">Pick boxes</button>
         </div>
       </section>
@@ -66,6 +71,8 @@
           <li>
             <p class="route">8:16 AM · Claude to Copilot</p>
             <p class="body">Name the bridge in one sentence.</p>
+            <p class="meta files">Files passed: notes.md</p>
+            <p class="meta held">Held back: diagram.png</p>
           </li>
         </ol>
       </section>

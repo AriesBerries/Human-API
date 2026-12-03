@@ -12,17 +12,21 @@
         grid-template-columns: 1fr 72px 1fr;
         gap: 0;
         padding: 28px;
-        background: #efeae1;
-        color: #1d1a16;
+        background:
+          radial-gradient(880px 420px at -8% -12%, rgba(12, 122, 92, 0.18), transparent 58%),
+          radial-gradient(720px 380px at 110% -8%, rgba(29, 78, 137, 0.14), transparent 52%),
+          #e7eeea;
+        color: #17211c;
         font: 15px/1.4 "Segoe UI", sans-serif;
       }
       .window {
         display: flex;
         flex-direction: column;
         min-height: 520px;
-        background: #fffdf8;
-        border: 1px solid #d8d0c4;
-        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid rgba(23, 33, 28, 0.1);
+        border-radius: 20px;
+        box-shadow: 0 16px 40px rgba(23, 33, 28, 0.07);
         overflow: hidden;
       }
       .chrome {
@@ -30,34 +34,35 @@
         gap: 8px;
         align-items: center;
         padding: 12px 14px;
-        background: #f6f1e7;
-        border-bottom: 1px solid #d8d0c4;
+        background: #f3f7f5;
+        border-bottom: 1px solid rgba(23, 33, 28, 0.08);
       }
       .dots { display: flex; gap: 6px; }
-      .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; background: #d8d0c4; }
+      .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; background: #c5d0cb; }
       .url {
         flex: 1;
         padding: 6px 10px;
         background: #fff;
-        border: 1px solid #d8d0c4;
+        border: 1px solid rgba(23, 33, 28, 0.1);
         border-radius: 999px;
-        color: #5e564c;
+        color: #5c6a63;
         font-size: 13px;
       }
       .thread { padding: 18px; display: grid; gap: 12px; align-content: start; flex: 1; }
       .bubble { max-width: 92%; padding: 10px 12px; border-radius: 12px; }
-      .you { justify-self: end; background: #e7f3ee; }
-      .bot { justify-self: start; background: #f3efe6; }
-      .who { margin: 0 0 4px; color: #5e564c; font-size: 12px; font-weight: 650; }
+      .you { justify-self: end; background: #e5f4ee; }
+      .bot { justify-self: start; background: #eef2f6; }
+      .who { margin: 0 0 4px; color: #5c6a63; font-size: 12px; font-weight: 650; }
       .bubble p { margin: 0; }
       .composer {
         margin: 0 18px 78px;
         padding: 12px;
-        border: 1px solid #d8d0c4;
-        border-radius: 12px;
-        color: #5e564c;
+        border: 1px solid rgba(23, 33, 28, 0.1);
+        border-radius: 14px;
+        color: #5c6a63;
+        background: #f3f7f5;
       }
-      .sent { color: #1d1a16; }
+      .sent { color: #17211c; }
       .badge {
         position: absolute;
         left: 16px;
@@ -86,7 +91,7 @@
       .caption {
         grid-column: 1 / -1;
         margin: 8px 0 0;
-        color: #5e564c;
+        color: #5c6a63;
       }
     </style>
   </head>

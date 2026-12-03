@@ -149,19 +149,19 @@ function render(state) {
     item.append(route, body);
     if (entry.files?.length) {
       const files = document.createElement("p");
-      files.className = "route";
+      files.className = "meta files";
       files.textContent = `Files passed: ${entry.files.join(", ")}`;
       item.append(files);
     }
     if (entry.heldBack?.length) {
       const held = document.createElement("p");
-      held.className = "route";
+      held.className = "meta held";
       held.textContent = `Held back: ${entry.heldBack.join(", ")}`;
       item.append(held);
     }
     if (entry.recovered) {
       const again = document.createElement("p");
-      again.className = "route";
+      again.className = "meta recovered";
       again.textContent = "Started over with the files that pass.";
       item.append(again);
     }

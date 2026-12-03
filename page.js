@@ -560,10 +560,10 @@
     const shadow = host.attachShadow({ mode: "open" });
     const chip = document.createElement("div");
     const color = role === "A" ? "#0f6e56" : "#1d4e89";
-    chip.style.cssText = `display: flex; gap: 10px; align-items: center; max-width: 420px; padding: 8px 12px; background: ${color}; color: #f7fbf8; font: 13px/1.35 "Segoe UI", sans-serif; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.28);`;
+    chip.style.cssText = `display: flex; gap: 10px; align-items: center; max-width: 420px; padding: 8px 12px 8px 8px; background: ${color}; color: #f7fbf8; font: 13px/1.35 "Segoe UI Variable", "Segoe UI", sans-serif; border-radius: 999px; box-shadow: 0 10px 28px rgba(23, 33, 28, .28);`;
     const letter = document.createElement("strong");
     letter.textContent = role;
-    letter.style.cssText = "font-size: 18px; line-height: 1;";
+    letter.style.cssText = "display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255,255,255,.18); font-size: 14px; line-height: 1;";
     const text = document.createElement("span");
     const name = document.createElement("b");
     name.textContent = `Human API ${role}`;
