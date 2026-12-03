@@ -3,6 +3,7 @@ import { clampMaxHops } from "./relay.js";
 const tabA = document.querySelector("#tab-a");
 const tabB = document.querySelector("#tab-b");
 const hops = document.querySelector("#hops");
+const untilStop = document.querySelector("#until-stop");
 const status = document.querySelector("#status");
 const log = document.querySelector("#log");
 
@@ -62,7 +63,9 @@ function describe(state) {
   if (!state || state.status === "idle") {
     return "Link two tabs, then send the first message yourself in either chat.";
   }
-  const count = `Forwards: ${state.hopCount} of ${state.maxHops}.`;
+  const count = state.maxHops == null
+    ? `Forwards: ${state.hopCount}. Running until you stop.`
+    : `Forwards: ${state.hopCount} of ${state.maxHops}.`;
   if (state.status === "watching") return `Watching tabs A and B. ${count} Send a message in either linked tab.`;
   if (state.status === "sending") return `Sending a reply between tabs A and B. ${count}`;
   if (state.status === "needs-mark") {
@@ -169,6 +172,10 @@ async function send(message) {
   return response.state;
 }
 
+untilStop.addEventListener("change", () => {
+  hops.disabled = untilStop.checked;
+});
+
 document.querySelector("#refresh").addEventListener("click", () => {
   refreshTabs().catch((error) => {
     status.textContent = error.message;
@@ -186,7 +193,8 @@ document.querySelector("#link").addEventListener("click", () => {
     status.textContent = "Pick two different tabs.";
     return;
   }
-  send({ type: "link", tabA: left, tabB: right, maxHops: clampMaxHops(hops.value) }).catch((error) => {
+  const maxHops = untilStop.checked ? null : clampMaxHops(hops.value);
+  send({ type: "link", tabA: left, tabB: right, maxHops }).catch((error) => {
     status.textContent = error.message;
   });
 });

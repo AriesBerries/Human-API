@@ -22,7 +22,7 @@ function emptySession() {
     status: "idle",
     reason: "",
     hopCount: 0,
-    maxHops: 4,
+    maxHops: 20,
     lastForwarded: "",
     expectFrom: null,
     insertedByTab: {},
@@ -463,8 +463,9 @@ async function deliver(destId, sourceId, text, prepared) {
     await quiet(session.tabB);
     return;
   }
-  const waitingToRecover = session.hopCount >= session.maxHops && session.attemptedFiles.length > 0 && !session.recoveryRetries;
-  if (session.hopCount >= session.maxHops && !waitingToRecover) {
+  const atHopLimit = session.maxHops != null && session.hopCount >= session.maxHops;
+  const waitingToRecover = atHopLimit && session.attemptedFiles.length > 0 && !session.recoveryRetries;
+  if (atHopLimit && !waitingToRecover) {
     session.status = "stopped";
     session.reason = "hop-limit";
     session.expectFrom = null;

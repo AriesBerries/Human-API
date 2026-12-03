@@ -70,11 +70,14 @@ test("treats button labels and tiny fragments as noise", () => {
   assert.equal(isNoise("All set."), false);
 });
 
-test("stops at the hop limit and clamps the maximum to 20", () => {
-  assert.equal(clampMaxHops(0), 1);
+test("defaults to 20 forwards and keeps going when the limit is lifted", () => {
   assert.equal(clampMaxHops(4.2), 4);
-  assert.equal(clampMaxHops(99), 20);
-  assert.equal(clampMaxHops("nope"), 4);
+  assert.equal(clampMaxHops(99), 99);
+  assert.equal(clampMaxHops(500), 500);
+  assert.equal(clampMaxHops("nope"), 20);
+  assert.equal(clampMaxHops(""), 20);
+  assert.equal(clampMaxHops(0), null);
+  assert.equal(clampMaxHops(null), null);
 
   const blocked = evaluateHandoff({
     ...ready,
@@ -91,6 +94,22 @@ test("stops at the hop limit and clamps the maximum to 20", () => {
     maxHops: 4
   });
   assert.equal(allowed.action, "forward");
+
+  const overnight = evaluateHandoff({
+    ...ready,
+    reply: "This reply is long enough to forward.",
+    hopCount: 500,
+    maxHops: null
+  });
+  assert.equal(overnight.action, "forward");
+
+  const raised = evaluateHandoff({
+    ...ready,
+    reply: "This reply is long enough to forward.",
+    hopCount: 20,
+    maxHops: 500
+  });
+  assert.equal(raised.action, "forward");
 });
 
 test("stops when the next reply repeats the text just sent", () => {

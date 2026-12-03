@@ -22,7 +22,7 @@ Yes, when both are normal Chrome tabs and you are signed in. The same path works
 
 ### Will the two chats talk forever?
 
-Only until you stop them. The dashboard starts at 4 forwards and will not go past 20. Pause and Stop are always available. The loop also stops if the next reply repeats the text just sent, if the other box already has text, or if a linked tab closes. Start with 2 forwards the first time, because both sites still count the messages toward your own usage.
+For as long as you leave them linked. The dashboard starts at 20 forwards. Type a higher number for a longer run, or choose **Until I stop** and the pair keeps going through the night until you pause or stop it. There is no ceiling of 20. The loop still stops if the next reply repeats the text just sent, if the other box already has text, or if a linked tab closes. Each site still counts the messages toward your own usage.
 
 ### What happens to files?
 
@@ -74,7 +74,7 @@ Microsoft Edge can load the same folder from `edge://extensions`. Firefox is not
 ## Use
 
 1. Open the two chats and sign in as you normally would.
-2. In the dashboard, click **Refresh tabs**, choose the two tabs, and set **Maximum forwards** (default 4, maximum 20). Start with 2 the first time.
+2. In the dashboard, click **Refresh tabs**, choose the two tabs, and set **Maximum forwards**. The box starts at 20. Raise it for a long run, or check **Until I stop** to keep going until you pause or stop.
 3. Click **Link**, then wait a second so the bridge can snapshot the pages.
 4. Send the first message yourself in either linked tab. Each chat shows a green **A** or blue **B** tag in the corner, and the extension icon shows the same letter. The dashboard lists both tabs. **Show tab** opens the one you mean.
 5. When a reply stops changing for about a second and a half, it is pasted into the other chat and sent. The next reply comes back the same way.

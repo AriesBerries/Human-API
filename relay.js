@@ -26,9 +26,13 @@ export function normalize(text) {
 }
 
 export function clampMaxHops(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 4;
-  return Math.min(20, Math.max(1, Math.round(n)));
+  if (value === null) return null;
+  const raw = typeof value === "string" ? value.trim() : value;
+  if (raw === "" || raw === undefined) return 20;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 20;
+  if (n <= 0) return null;
+  return Math.max(1, Math.round(n));
 }
 
 export function isNoise(text) {
@@ -433,7 +437,8 @@ export function evaluateHandoff({
   stopped
 }) {
   if (stopped) return { action: "stop", reason: "stopped" };
-  if (hopCount >= clampMaxHops(maxHops)) return { action: "stop", reason: "hop-limit" };
+  const limit = clampMaxHops(maxHops);
+  if (limit != null && hopCount >= limit) return { action: "stop", reason: "hop-limit" };
   if (paused) return { action: "wait", reason: "paused" };
 
   const next = normalize(reply);
