@@ -1,12 +1,34 @@
 # Human API
 
-Human API links any two Chrome tabs. When one chat finishes a reply, the extension types that reply into the other tab and sends it, then does the reverse. You send the first message yourself.
+Human API is a free Chrome extension that copies a finished reply from one chat tab, pastes it into a second chat tab, and sends it. When the second tab finishes, that reply is sent back. You send the first message yourself. The two tabs can be Claude and ChatGPT, Claude and Microsoft Copilot, two Claude tabs, Claude and Cowork, Claude and Codex, or any other chat pages already open in Chrome.
 
-Use it for the copy-and-paste loop between two chats you already have open: two Claude chats, Claude and Cowork, Claude and Codex, Claude and Copilot, or any other chat page in Chrome. There is no account, server, API key, or build step. The script runs only in the two tabs you link.
+It uses the websites you are signed into. It does not need an API key, an account on this project, or a server. It is free to use, copy, and change under the [MIT license](LICENSE).
 
-It is free to use, copy, and change under the [MIT license](LICENSE).
+## Questions
 
-Each site still applies its own login, usage limit, and terms. Both chats receive the forwarded text. The extension does not bypass a login wall or a rate limit.
+### What does this do?
+
+It replaces the copy-and-paste loop between two browser chats. One tab finishes a reply. The extension waits until that text stops changing, types it into the other tab, and sends it. Then it does the same thing in reverse.
+
+### Why was this needed?
+
+The person was the API. A finished answer in one window had to be copied, carried to the other window, pasted, and sent, over and over. The two chats are unrelated, so neither one can see the other. Official APIs are a separate product and a separate bill, and they do not type into the website session you already pay for. One-time "move this conversation" tools copy the old transcript once and stop. This repository exists so the two open tabs can keep answering each other without that manual shuttle.
+
+### Can it send messages between Claude and ChatGPT automatically?
+
+Yes, when both are normal Chrome tabs and you are signed in. The same path works for Microsoft Copilot, Gemini, two tabs on the same site, and other chat pages. Link the tabs, send the first message by hand, and each finished reply is forwarded until you pause, stop, or reach the forward limit.
+
+### Will the two chats talk forever?
+
+Only until you stop them. The dashboard starts at 4 forwards and will not go past 20. Pause and Stop are always available. The loop also stops if the next reply repeats the text just sent, if the other box already has text, or if a linked tab closes. Start with 2 forwards the first time, because both sites still count the messages toward your own usage.
+
+### Do I need an API key?
+
+No. The extension types into the page the way you would. Each site still applies its own login, usage limit, and terms. It does not bypass a login wall or a rate limit.
+
+### Is the conversation uploaded?
+
+No. The text stays in your browser and moves only between the two tabs you link. There is no analytics. The company behind each chat still receives whatever you forward, because the message is sent through that site's normal page.
 
 ## Install
 
@@ -69,6 +91,19 @@ A linked chat still has to be a page you can type into by hand. If the site rebu
 Text stays in your browser. The extension reads the conversation in the two tabs you link and writes the reply into the other one. Settings and the forwarded transcript are stored with `chrome.storage.local` on that computer. There is no account and no analytics.
 
 When you file a bug, do not paste a private chat, a cookie, or a session token. Describe the site, what the tags said, and what the dashboard status said.
+
+## Share a modification
+
+If you changed Human API and it worked better for you, post it in [Show and tell](https://github.com/AriesBerries/Human-API/discussions/categories/show-and-tell). Choose that category and start from the modification form. A pull request is only for a change you want added to this repository. A post can just be what you tried.
+
+Include:
+
+- what you changed
+- what got better, and for which chats
+- a link to your fork or branch, if you have one
+- anything that still fails
+
+Leave out private chats, cookies, and tokens. Other people can reply with their own version.
 
 ## Develop
 

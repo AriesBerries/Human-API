@@ -1,0 +1,27 @@
+title: "[Modification] "
+labels: ["modification"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell people what you changed in your own copy. Skip private chats, cookies, and tokens.
+  - type: textarea
+    id: changed
+    attributes:
+      label: What did you change?
+      description: Describe the modification. Link a fork or branch if you have one.
+      placeholder: I added a third tab and a delay before send. Fork at ...
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What got better?
+      description: Say which chats it helps and how you checked it.
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: What still does not work?
+      description: Extra setup, sites you have not tried, or cases where you still stop the bridge.

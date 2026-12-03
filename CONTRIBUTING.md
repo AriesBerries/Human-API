@@ -20,6 +20,10 @@ Human API stays free to install: clone or download the folder, then use **Load u
 
 GitHub Actions runs `npm test` on every pull request. A live two-tab check is still manual: load the folder, link two chats, and watch one reply go across and come back.
 
+## Share a modification
+
+Post experiments and local changes in [Show and tell](https://github.com/AriesBerries/Human-API/discussions/categories/show-and-tell). Say what you changed, what got better, and link a fork if you have one. Use a pull request when the change should land in this repository.
+
 ## Report a problem
 
 Use the bug or install template. Include the Chrome version, the two sites, the dashboard status line, and whether the **A** and **B** tags were visible. Leave out the contents of the chat.

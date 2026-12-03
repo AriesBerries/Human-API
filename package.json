@@ -1,7 +1,7 @@
 {
   "name": "human-api",
   "version": "0.1.0",
-  "description": "Link two Chrome chat tabs so each finished reply is sent to the other tab.",
+  "description": "Free Chrome extension that copies a finished reply from one chat tab into another, then back. No API key.",
   "license": "MIT",
   "private": true,
   "repository": {

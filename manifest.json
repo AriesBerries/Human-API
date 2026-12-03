@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Human API",
   "version": "0.1.0",
-  "description": "Link two Chrome chat tabs so each finished reply is sent to the other tab.",
+  "description": "Copy each finished reply from one Chrome chat tab into another, then back. No API key.",
   "permissions": ["storage", "scripting", "tabs"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {

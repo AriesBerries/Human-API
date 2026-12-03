@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Share a modification
+    url: https://github.com/AriesBerries/Human-API/discussions/categories/show-and-tell
+    about: Post how you changed Human API and what got better. Use this instead of an issue for ideas and forks.
   - name: Install and first-run notes
     url: https://github.com/AriesBerries/Human-API#if-you-get-stuck
     about: Check this before opening an issue. Most first-run failures are the folder that was selected, or a missed Reload.
