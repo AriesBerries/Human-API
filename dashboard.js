@@ -19,15 +19,16 @@ const REASONS = {
 };
 
 function tabLabel(tab) {
+  const url = tab.url || "";
   let host = "";
   try {
-    host = new URL(tab.url).host;
+    host = new URL(url).host;
   } catch (error) {
     host = "";
   }
   const title = (tab.title || host || "Untitled").replace(/\s+/g, " ").trim();
   const short = title.length > 64 ? `${title.slice(0, 61)}...` : title;
-  return host ? `${short} — ${host}` : short;
+  return url ? `${short} — ${url}` : short;
 }
 
 function fillSelect(select, tabs, selected) {
@@ -55,17 +56,6 @@ async function refreshTabs(preferred = {}) {
     .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
   fillSelect(tabA, pages, preferred.tabA ? String(preferred.tabA) : "");
   fillSelect(tabB, pages, preferred.tabB ? String(preferred.tabB) : "");
-}
-
-function siteOf(url) {
-  try {
-    const parsed = new URL(url);
-    const tail = parsed.pathname.split("/").filter(Boolean).pop() || "";
-    if (!tail || tail.length > 28) return parsed.host;
-    return `${parsed.host}/${tail}`;
-  } catch (error) {
-    return "";
-  }
 }
 
 function describe(state) {
@@ -108,7 +98,7 @@ function renderPair(state) {
     heading.textContent = title || `Tab ${role}`;
     const site = document.createElement("p");
     site.className = "site";
-    site.textContent = siteOf(url) || "Web tab";
+    site.textContent = url || "Web tab";
     copy.append(heading, site);
     const show = document.createElement("button");
     show.type = "button";

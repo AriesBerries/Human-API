@@ -99,21 +99,8 @@ function urlFor(tabId) {
   return "";
 }
 
-function siteOf(url) {
-  try {
-    const parsed = new URL(url);
-    const tail = parsed.pathname.split("/").filter(Boolean).pop() || "";
-    if (!tail || tail.length > 28) return parsed.host;
-    return `${parsed.host}/${tail}`;
-  } catch (error) {
-    return "";
-  }
-}
-
 function describeTab(tabId) {
-  const title = titleFor(tabId);
-  const site = siteOf(urlFor(tabId));
-  return site ? `${title} (${site})` : title;
+  return urlFor(tabId) || titleFor(tabId);
 }
 
 async function inject(tabId) {

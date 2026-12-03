@@ -55,7 +55,7 @@
       .who { margin: 0 0 4px; color: #5c6a63; font-size: 12px; font-weight: 650; }
       .bubble p { margin: 0; }
       .composer {
-        margin: 0 18px 78px;
+        margin: 0 18px 132px;
         padding: 12px;
         border: 1px solid rgba(23, 33, 28, 0.1);
         border-radius: 14px;
@@ -66,20 +66,20 @@
       .badge {
         position: absolute;
         left: 16px;
+        right: 16px;
         bottom: 16px;
         display: flex;
         gap: 10px;
-        align-items: center;
-        max-width: 280px;
+        align-items: flex-start;
         padding: 8px 12px;
         color: #f7fbf8;
-        border-radius: 999px;
+        border-radius: 16px;
       }
       .a { background: #0f6e56; }
       .b { background: #1d4e89; }
       .badge strong { font-size: 18px; }
       .badge b, .badge small { display: block; }
-      .badge small { font-weight: 500; opacity: 0.9; }
+      .badge small { font-weight: 500; opacity: 0.9; overflow-wrap: anywhere; }
       .stage { position: relative; display: flex; flex-direction: column; flex: 1; }
       .arrow {
         display: grid;
@@ -104,7 +104,7 @@
           <div class="bubble bot"><p class="who">Reply, finished</p><p>It carries a finished answer from one chat tab into the other.</p></div>
         </div>
         <div class="composer">Message</div>
-        <div class="badge a"><strong>A</strong><span><b>Human API A</b><small>linked with Copilot</small></span></div>
+        <div class="badge a"><strong>A</strong><span><b>Human API A</b><small>https://claude.ai/chat/8f3c2a1b-4e0d-4c9a-9b12-human-api</small><small>linked with https://copilot.microsoft.com/chats/6d21a0c4-bridge</small></span></div>
       </div>
     </section>
     <div class="arrow">→</div>
@@ -116,7 +116,7 @@
           <div class="bubble bot"><p class="who">Next</p><p>When this reply finishes, it goes back to tab A.</p></div>
         </div>
         <div class="composer">Message</div>
-        <div class="badge b"><strong>B</strong><span><b>Human API B</b><small>linked with Claude</small></span></div>
+        <div class="badge b"><strong>B</strong><span><b>Human API B</b><small>https://copilot.microsoft.com/chats/6d21a0c4-bridge</small><small>linked with https://claude.ai/chat/8f3c2a1b-4e0d-4c9a-9b12-human-api</small></span></div>
       </div>
     </section>
     <p class="caption">Tab A finishes. Human API types that reply into tab B and sends it. Tab B’s reply then returns to tab A.</p>
