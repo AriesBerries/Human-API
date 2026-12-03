@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Human API dashboard</title>
+    <link rel="stylesheet" href="../../dashboard.css" />
+    <style>
+      body { min-height: 100vh; }
+      select, input { pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Beta · local Chrome extension</p>
+        <h1>Human API</h1>
+        <p class="lede">Link two open chats. When one finishes a reply, that text is typed into the other chat and sent. Then the same thing happens in reverse.</p>
+      </header>
+      <section class="panel">
+        <div class="fields">
+          <label>Tab A
+            <select><option>Claude — claude.ai</option></select>
+          </label>
+          <label>Tab B
+            <select><option>Copilot — copilot.microsoft.com</option></select>
+          </label>
+          <label>Maximum forwards
+            <input type="number" value="4" readonly />
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button">Refresh tabs</button>
+          <button type="button" class="primary">Link</button>
+          <button type="button">Pause</button>
+          <button type="button" disabled>Resume</button>
+          <button type="button">Stop</button>
+          <button type="button">Pick boxes</button>
+        </div>
+      </section>
+      <section class="panel pair">
+        <h2>These two tabs</h2>
+        <p class="pair-note">The letter on each chat matches the letter here and on the extension icon.</p>
+        <div>
+          <div class="slot">
+            <div class="letter a">A</div>
+            <div>
+              <p class="title">Claude</p>
+              <p class="site">claude.ai/new</p>
+            </div>
+            <button type="button">Show tab</button>
+          </div>
+          <div class="slot">
+            <div class="letter b">B</div>
+            <div>
+              <p class="title">Copilot</p>
+              <p class="site">copilot.microsoft.com</p>
+            </div>
+            <button type="button">Show tab</button>
+          </div>
+        </div>
+      </section>
+      <p id="status">Watching tabs A and B. Forwards: 1 of 4. Send a message in either linked tab.</p>
+      <section class="panel">
+        <h2>Forwarded</h2>
+        <ol id="log">
+          <li>
+            <p class="route">8:16 AM · Claude to Copilot</p>
+            <p class="body">Name the bridge in one sentence.</p>
+          </li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

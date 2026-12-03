@@ -1,5 +1,7 @@
 # Human API
 
+**Beta.** Chat websites change their pages without notice, so the first time you link two tabs you should watch the corner tags and use **Pick boxes** if a reply does not land. It is free, and it is not a finished Chrome Web Store product.
+
 Human API is a free Chrome extension that copies a finished reply from one chat tab, pastes it into a second chat tab, and sends it. When the second tab finishes, that reply is sent back. You send the first message yourself. The two tabs can be Claude and ChatGPT, Claude and Microsoft Copilot, two Claude tabs, Claude and Cowork, Claude and Codex, or any other chat pages already open in Chrome.
 
 It uses the websites you are signed into. It does not need an API key, an account on this project, or a server. It is free to use, copy, and change under the [MIT license](LICENSE).
@@ -29,6 +31,16 @@ No. The extension types into the page the way you would. Each site still applies
 ### Is the conversation uploaded?
 
 No. The text stays in your browser and moves only between the two tabs you link. There is no analytics. The company behind each chat still receives whatever you forward, because the message is sent through that site's normal page.
+
+## How it works
+
+![Human API dashboard with Claude linked as tab A and Copilot linked as tab B](docs/screenshots/dashboard.png)
+
+You choose the two open chats in the dashboard. The same A and B letters appear on the extension icon.
+
+![A finished reply in tab A is pasted into tab B, with the green and blue Human API tags](docs/screenshots/handoff.png)
+
+A finished reply in tab A is typed into tab B and sent. Tab B’s next reply goes back to tab A. These windows show that path with the real tags. They are not a capture of a signed-in Claude or Copilot account.
 
 ## Install
 
