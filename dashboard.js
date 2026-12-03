@@ -146,6 +146,12 @@ function render(state) {
     body.className = "body";
     body.textContent = entry.text;
     item.append(route, body);
+    if (entry.files?.length) {
+      const files = document.createElement("p");
+      files.className = "route";
+      files.textContent = `Files passed: ${entry.files.join(", ")}`;
+      item.append(files);
+    }
     log.appendChild(item);
   }
 }

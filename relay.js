@@ -91,6 +91,97 @@ export function extractNewReply(previousText, currentText, insertedText) {
   return reply;
 }
 
+const STANDARD_EXTENSIONS = new Set([
+  "md",
+  "markdown",
+  "txt",
+  "pdf",
+  "csv",
+  "json",
+  "html",
+  "htm",
+  "doc",
+  "docx",
+  "rtf",
+  "xls",
+  "xlsx",
+  "ods",
+  "ppt",
+  "pptx",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "zip"
+]);
+
+export function fileExtension(nameOrHref) {
+  const clean = String(nameOrHref || "").split("?")[0].split("#")[0];
+  const base = decodeURIComponent(clean.split("/").pop() || "");
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0 || dot === base.length - 1) return "";
+  return base.slice(dot + 1).toLowerCase();
+}
+
+function fileRank(ext) {
+  if (ext === "md" || ext === "markdown") return 0;
+  if (ext === "txt") return 1;
+  return 2;
+}
+
+export function planFileHandoff(files) {
+  const attach = [];
+  const limitations = [];
+  for (const file of files || []) {
+    const name = String(file?.name || "file").trim() || "file";
+    if (!file?.downloadable) {
+      limitations.push({
+        name,
+        reason: "Not a standard download. The page showed a file but did not offer a link."
+      });
+      continue;
+    }
+    const ext = fileExtension(name) || fileExtension(file.href);
+    if (!STANDARD_EXTENSIONS.has(ext)) {
+      limitations.push({
+        name,
+        reason: "Not a standard file format. Human API leaves it behind."
+      });
+      continue;
+    }
+    attach.push({ ...file, name, ext });
+  }
+  attach.sort((a, b) => fileRank(a.ext) - fileRank(b.ext) || a.name.localeCompare(b.name));
+  for (const extra of attach.slice(3)) {
+    limitations.push({
+      name: extra.name,
+      reason: "Left behind so a markdown file can go first. Only three files are passed."
+    });
+  }
+  return { attach: attach.slice(0, 3), limitations };
+}
+
+export function limitationNote(limitations) {
+  if (!limitations?.length) return "";
+  const lines = limitations.map((item) => `- **${item.name}** — ${item.reason}`);
+  return [
+    "",
+    "## File limitation",
+    "",
+    "Human API passes a real download when it is a standard file. Markdown is preferred when one is available. These files were not passed:",
+    "",
+    ...lines
+  ].join("\n");
+}
+
+export function withFileNote(reply, limitations) {
+  const note = limitationNote(limitations);
+  const body = String(reply || "").trim();
+  if (!note) return body;
+  return `${body}\n\n${note.trim()}`;
+}
+
 export function composerBlocksSend(composerText) {
   return normalize(composerText).length > 0;
 }

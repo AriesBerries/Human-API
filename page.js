@@ -15,6 +15,7 @@
     checkTimer: 0,
     stableTimer: 0,
     accepting: false,
+    knownFiles: new Set(),
     observer: null,
     marking: null,
     overlay: null
@@ -193,6 +194,7 @@
     state.lastSeen = state.baseline;
     state.lastNotified = state.baseline;
     state.accepting = true;
+    rememberFiles();
   }
 
   function notifyStable() {
@@ -255,6 +257,7 @@
     watch();
     closeOverlay();
     showBadge(message.role, message.partner);
+    rememberFiles();
     state.stableTimer = setTimeout(commitBaseline, STABLE_MS);
     return {
       ok: true,
@@ -271,6 +274,7 @@
     state.baseline = currentText();
     state.lastSeen = state.baseline;
     state.lastNotified = state.baseline;
+    rememberFiles();
     watch();
     return { ok: true };
   }
@@ -394,25 +398,148 @@
     return "enter";
   }
 
-  function sendText(text) {
+  function extensionOf(value) {
+    const clean = String(value || "").split("?")[0].split("#")[0];
+    const base = clean.split("/").pop() || "";
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0 || dot === base.length - 1) return "";
+    return base.slice(dot + 1).toLowerCase();
+  }
+
+  function looksLikeFile(name, href) {
+    return Boolean(extensionOf(name) || extensionOf(href));
+  }
+
+  function fileKey(item) {
+    return item.href || `nodownload:${item.name}`;
+  }
+
+  function scanFileCandidates(onlyNew) {
+    const root = messageRoot() || document.body;
+    const items = [];
+    const seen = new Set();
+    for (const el of root.querySelectorAll("a[href], button, [role='button']")) {
+      const label = (el.getAttribute("download") || el.getAttribute("aria-label") || el.innerText || "")
+        .split("\n")[0]
+        .trim();
+      const href = typeof el.href === "string" ? el.href : "";
+      const hrefName = (href.split("/").pop() || "").split("?")[0];
+      const name = looksLikeFile(label, "") ? label : hrefName || label || "file";
+      if (!looksLikeFile(name, href) && !el.hasAttribute("download")) continue;
+      const item = {
+        name: name.slice(0, 180),
+        href,
+        downloadable: Boolean(href) && !href.startsWith("javascript:")
+      };
+      const key = fileKey(item);
+      if (seen.has(key)) continue;
+      if (onlyNew && state.knownFiles?.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+    return items;
+  }
+
+  function rememberFiles() {
+    state.knownFiles = new Set(scanFileCandidates(false).map((item) => fileKey(item)));
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function readFiles(requested) {
+    const files = [];
+    const limitations = [];
+    for (const item of requested || []) {
+      try {
+        const response = await fetch(item.href, { credentials: "include" });
+        if (!response.ok) throw new Error(String(response.status));
+        const blob = await response.blob();
+        if (blob.size > 4000000) {
+          limitations.push({ name: item.name, reason: "Larger than 4 MB, so it was not passed." });
+          continue;
+        }
+        files.push({
+          name: item.name,
+          mime: blob.type || "application/octet-stream",
+          base64: await blobToBase64(blob)
+        });
+      } catch (error) {
+        limitations.push({
+          name: item.name,
+          reason: "Not a standard download. The link could not be read from the page."
+        });
+      }
+    }
+    return { files, limitations };
+  }
+
+  function nearestFileInput(box) {
+    const inputs = queryAll('input[type="file"]');
+    if (!inputs.length) return null;
+    if (!box) return inputs[0];
+    const origin = box.getBoundingClientRect();
+    return inputs.sort((a, b) => {
+      const da = Math.abs(a.getBoundingClientRect().top - origin.bottom);
+      const db = Math.abs(b.getBoundingClientRect().top - origin.bottom);
+      return da - db;
+    })[0];
+  }
+
+  function missingButtonNote(files) {
+    const lines = files.map(
+      (file) => `- **${file.name}** — Downloaded, but this chat has no file button, so it was not attached.`
+    );
+    return [
+      "",
+      "## File limitation",
+      "",
+      "Human API prefers a markdown file when the download is real. These could not be attached:",
+      "",
+      ...lines
+    ].join("\n");
+  }
+
+  function sendText(text, files = []) {
     const box = composer();
     if (!box) return Promise.resolve({ ok: false, error: "composer-not-found" });
     const existing = readComposerValue(box).trim();
     if (existing && !containsProbe(box, text)) {
       return Promise.resolve({ ok: false, error: "dirty-composer", composerText: existing });
     }
+    const input = nearestFileInput(box);
+    let outbound = text;
+    let attached = [];
+    if (files.length && input) {
+      const transfer = new DataTransfer();
+      for (const file of files) {
+        const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0));
+        transfer.items.add(new File([bytes], file.name, { type: file.mime || "application/octet-stream" }));
+      }
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      attached = files.map((file) => file.name);
+    } else if (files.length) {
+      outbound = `${text}${missingButtonNote(files)}`;
+    }
     box.click();
-    tryInsert(box, text);
+    tryInsert(box, outbound);
     return new Promise((resolve) => {
       setTimeout(() => {
-        if (!containsProbe(box, text)) {
+        if (!containsProbe(box, outbound)) {
           resolve({ ok: false, error: "insert-failed" });
           return;
         }
         const button = nearbySendButton(box);
         if (button) button.click();
         else pressEnter(box);
-        resolve({ ok: true, composerText: readComposerValue(box) });
+        resolve({ ok: true, sentText: outbound, filesAttached: attached, composerText: readComposerValue(box) });
       }, 60);
     });
   }
@@ -563,8 +690,16 @@
       });
       return;
     }
+    if (message.type === "listFiles") {
+      sendResponse({ ok: true, files: scanFileCandidates(true) });
+      return;
+    }
+    if (message.type === "readFiles") {
+      readFiles(message.files).then((result) => sendResponse({ ok: true, ...result }));
+      return true;
+    }
     if (message.type === "sendText") {
-      sendText(message.text).then(sendResponse);
+      sendText(message.text, message.files || []).then(sendResponse);
       return true;
     }
     if (message.type === "startMark") {

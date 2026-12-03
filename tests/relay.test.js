@@ -4,7 +4,9 @@ import {
   clampMaxHops,
   evaluateHandoff,
   extractNewReply,
-  isNoise
+  isNoise,
+  planFileHandoff,
+  withFileNote
 } from "../relay.js";
 
 const ready = {
@@ -129,6 +131,50 @@ test("pause holds a ready reply, and stop ends the loop", () => {
 test("waits while a reply is still missing", () => {
   assert.equal(evaluateHandoff({ ...ready, reply: "" }).reason, "no-reply");
   assert.equal(evaluateHandoff({ ...ready, reply: "Copy" }).reason, "no-reply");
+});
+
+test("edge cases keep a short or unusual reply from looping", () => {
+  assert.equal(extractNewReply("Hello\r\n\r\nThere", "Hello\n\nThere\n\nA longer reply arrived.", ""), "A longer reply arrived.");
+  assert.equal(extractNewReply("Before", "Before\n\nYes — 好的, that works.", ""), "Yes — 好的, that works.");
+  assert.equal(extractNewReply("Same words here", "Same words", ""), "");
+  assert.equal(evaluateHandoff({ ...ready, reply: "A finished reply worth sending.", hopCount: 1, maxHops: 1 }).reason, "hop-limit");
+  assert.equal(evaluateHandoff({ ...ready, reply: "A finished reply worth sending.", composerText: "\n\n" }).action, "forward");
+  assert.equal(
+    evaluateHandoff({ ...ready, reply: "Already sent this exact reply.", lastForwarded: "Already   sent this exact reply." }).reason,
+    "duplicate"
+  );
+});
+
+test("passes a markdown download first and notes files that cannot be passed", () => {
+  const plan = planFileHandoff([
+    { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true },
+    { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+    { name: "preview.md", href: "", downloadable: false },
+    { name: "model.sketch", href: "https://chat.example/model.sketch", downloadable: true }
+  ]);
+  assert.deepEqual(plan.attach.map((file) => file.name), ["notes.md", "diagram.png"]);
+  assert.equal(plan.limitations.length, 2);
+  assert.match(plan.limitations[0].reason, /Not a standard download/);
+  assert.match(plan.limitations[1].reason, /Not a standard file format/);
+
+  const outbound = withFileNote("Here is the write-up.", plan.limitations);
+  assert.match(outbound, /^Here is the write-up\.\n\n## File limitation/);
+  assert.match(outbound, /\*\*preview\.md\*\*/);
+  assert.match(outbound, /\*\*model\.sketch\*\*/);
+  assert.equal(withFileNote("Only text.", []), "Only text.");
+});
+
+test("keeps at most three files and prefers markdown when more are available", () => {
+  const plan = planFileHandoff([
+    { name: "one.pdf", href: "https://chat.example/one.pdf", downloadable: true },
+    { name: "two.pdf", href: "https://chat.example/two.pdf", downloadable: true },
+    { name: "three.pdf", href: "https://chat.example/three.pdf", downloadable: true },
+    { name: "four.md", href: "https://chat.example/four.md", downloadable: true },
+    { name: "five.pdf", href: "https://chat.example/five.pdf", downloadable: true }
+  ]);
+  assert.deepEqual(plan.attach.map((file) => file.name), ["four.md", "five.pdf", "one.pdf"]);
+  assert.equal(plan.limitations.length, 2);
+  assert.match(plan.limitations[0].reason, /markdown file can go first/);
 });
 
 test("a two-hop exchange forwards twice and then stops on a repeat", () => {

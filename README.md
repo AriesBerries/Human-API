@@ -24,6 +24,10 @@ Yes, when both are normal Chrome tabs and you are signed in. The same path works
 
 Only until you stop them. The dashboard starts at 4 forwards and will not go past 20. Pause and Stop are always available. The loop also stops if the next reply repeats the text just sent, if the other box already has text, or if a linked tab closes. Start with 2 forwards the first time, because both sites still count the messages toward your own usage.
 
+### What happens to files?
+
+A real download is passed to the next chat when it is a standard file, and a markdown file goes first when one is available. A generated file that is only shown on the page, or that is not a standard format, is not attached. The next message includes a markdown note named **File limitation** listing what was left behind.
+
 ### Do I need an API key?
 
 No. The extension types into the page the way you would. Each site still applies its own login, usage limit, and terms. It does not bypass a login wall or a rate limit.

@@ -1,4 +1,4 @@
-import { clampMaxHops, evaluateHandoff, extractNewReply } from "./relay.js";
+import { clampMaxHops, evaluateHandoff, extractNewReply, planFileHandoff, withFileNote } from "./relay.js";
 
 const SESSION_KEY = "session";
 const MARKS_KEY = "marks";
@@ -279,15 +279,37 @@ async function pickBoxes() {
   return { ok: true, state: publicState() };
 }
 
+async function filesForHandoff(sourceId) {
+  try {
+    const listed = await sendToTab(sourceId, { type: "listFiles" });
+    const plan = planFileHandoff(listed?.files || []);
+    const limitations = [...plan.limitations];
+    let files = [];
+    if (plan.attach.length) {
+      const read = await sendToTab(sourceId, { type: "readFiles", files: plan.attach });
+      files = read?.files || [];
+      limitations.push(...(read?.limitations || []));
+    }
+    return { files, limitations };
+  } catch (error) {
+    return {
+      files: [],
+      limitations: [{ name: "file", reason: "The source tab closed before its files could be read." }]
+    };
+  }
+}
+
 async function deliver(destId, sourceId, text) {
   session.status = "sending";
   session.pendingText = text;
   session.pendingDest = destId;
   await saveSession();
 
+  const handoff = await filesForHandoff(sourceId);
+  const outbound = withFileNote(text, handoff.limitations);
   let result;
   try {
-    result = await sendToTab(destId, { type: "sendText", text });
+    result = await sendToTab(destId, { type: "sendText", text: outbound, files: handoff.files });
   } catch (error) {
     session.status = "stopped";
     session.reason = "tab-closed";
@@ -319,9 +341,10 @@ async function deliver(destId, sourceId, text) {
     return;
   }
 
+  const sentText = result.sentText || outbound;
   session.hopCount += 1;
-  session.lastForwarded = text;
-  session.insertedByTab[destId] = text;
+  session.lastForwarded = sentText;
+  session.insertedByTab[destId] = sentText;
   session.pendingText = "";
   session.pendingDest = null;
   session.transcript = [
@@ -330,7 +353,8 @@ async function deliver(destId, sourceId, text) {
       at: Date.now(),
       from: titleFor(sourceId),
       to: titleFor(destId),
-      text
+      text: sentText,
+      files: result.filesAttached || []
     }
   ].slice(-30);
 
