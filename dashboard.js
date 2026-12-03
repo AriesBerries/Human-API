@@ -152,6 +152,12 @@ function render(state) {
       files.textContent = `Files passed: ${entry.files.join(", ")}`;
       item.append(files);
     }
+    if (entry.heldBack?.length) {
+      const held = document.createElement("p");
+      held.className = "route";
+      held.textContent = `Held back: ${entry.heldBack.join(", ")}`;
+      item.append(held);
+    }
     log.appendChild(item);
   }
 }

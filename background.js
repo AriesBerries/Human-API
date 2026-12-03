@@ -1,4 +1,11 @@
-import { clampMaxHops, evaluateHandoff, extractNewReply, planFileHandoff, withFileNote } from "./relay.js";
+import {
+  clampMaxHops,
+  evaluateHandoff,
+  extractNewReply,
+  partitionDestinationFiles,
+  planFileHandoff,
+  withFileNote
+} from "./relay.js";
 
 const SESSION_KEY = "session";
 const MARKS_KEY = "marks";
@@ -279,7 +286,7 @@ async function pickBoxes() {
   return { ok: true, state: publicState() };
 }
 
-async function filesForHandoff(sourceId) {
+async function filesForHandoff(sourceId, destId) {
   try {
     const listed = await sendToTab(sourceId, { type: "listFiles" });
     const plan = planFileHandoff(listed?.files || []);
@@ -289,6 +296,22 @@ async function filesForHandoff(sourceId) {
       const read = await sendToTab(sourceId, { type: "readFiles", files: plan.attach });
       files = read?.files || [];
       limitations.push(...(read?.limitations || []));
+    }
+    if (files.length) {
+      const policy = await sendToTab(destId, { type: "filePolicy" });
+      if (!policy?.hasFileInput) {
+        limitations.push(
+          ...files.map((file) => ({
+            name: file.name,
+            reason: "Downloaded, but this chat has no file button, so it was not attached."
+          }))
+        );
+        files = [];
+      } else {
+        const split = partitionDestinationFiles(files, policy.accept || "");
+        files = split.attach;
+        limitations.push(...split.limitations);
+      }
     }
     return { files, limitations };
   } catch (error) {
@@ -305,7 +328,7 @@ async function deliver(destId, sourceId, text) {
   session.pendingDest = destId;
   await saveSession();
 
-  const handoff = await filesForHandoff(sourceId);
+  const handoff = await filesForHandoff(sourceId, destId);
   const outbound = withFileNote(text, handoff.limitations);
   let result;
   try {
@@ -354,7 +377,8 @@ async function deliver(destId, sourceId, text) {
       from: titleFor(sourceId),
       to: titleFor(destId),
       text: sentText,
-      files: result.filesAttached || []
+      files: result.filesAttached || [],
+      heldBack: handoff.limitations.map((item) => item.name)
     }
   ].slice(-30);
 

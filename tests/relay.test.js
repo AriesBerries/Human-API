@@ -6,6 +6,7 @@ import {
   extractNewReply,
   isNoise,
   planFileHandoff,
+  simulateAutoTab,
   withFileNote
 } from "../relay.js";
 
@@ -175,6 +176,86 @@ test("keeps at most three files and prefers markdown when more are available", (
   assert.deepEqual(plan.attach.map((file) => file.name), ["four.md", "five.pdf", "one.pdf"]);
   assert.equal(plan.limitations.length, 2);
   assert.match(plan.limitations[0].reason, /markdown file can go first/);
+});
+
+test("auto tab simulation holds back every format the next chat refuses and still passes the rest", () => {
+  const result = simulateAutoTab({
+    reply: "Here are the files from tab A.",
+    destinationAccept: ".md",
+    sourceFiles: [
+      { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true },
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "table.csv", href: "https://chat.example/table.csv", downloadable: true },
+      { name: "preview.md", href: "", downloadable: false }
+    ]
+  });
+  assert.deepEqual(result.attached, ["notes.md"]);
+  assert.deepEqual(result.rejectedByDestination, ["diagram.png", "table.csv"]);
+  assert.ok(result.heldBack.includes("preview.md"));
+  assert.match(result.message, /^Here are the files from tab A\.\n\n## File limitation/);
+  assert.match(result.message, /\*\*diagram\.png\*\* — The next chat does not accept \.png/);
+  assert.match(result.message, /\*\*table\.csv\*\* — The next chat does not accept \.csv/);
+  assert.match(result.message, /notes\.md was still passed/);
+  assert.match(result.message, /\*\*preview\.md\*\*/);
+  assert.doesNotMatch(result.message, /notes\.md\*\* — The next chat does not accept/);
+});
+
+test("auto tab names the one file the next chat cannot take", () => {
+  const result = simulateAutoTab({
+    reply: "One picture came with the note.",
+    destinationAccept: "text/markdown,.txt",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "photo.jpg", href: "https://chat.example/photo.jpg", downloadable: true }
+    ]
+  });
+  assert.deepEqual(result.attached, ["notes.md"]);
+  assert.deepEqual(result.rejectedByDestination, ["photo.jpg"]);
+  assert.match(result.message, /\*\*photo\.jpg\*\* — The next chat does not accept \.jpg\. This file was identified and held back\. notes\.md was still passed\./);
+});
+
+test("auto tab identifies every file when the next chat accepts none of them", () => {
+  const result = simulateAutoTab({
+    reply: "Nothing here matches the next chat.",
+    destinationAccept: ".png",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "data.json", href: "https://chat.example/data.json", downloadable: true }
+    ]
+  });
+  assert.deepEqual(result.attached, []);
+  assert.deepEqual(result.rejectedByDestination, ["notes.md", "data.json"]);
+  assert.match(result.message, /does not accept \.md/);
+  assert.match(result.message, /does not accept \.json/);
+  assert.match(result.message, /No file in an accepted format was left to pass/);
+});
+
+test("auto tab passes every standard file when the next chat sets no format limit", () => {
+  const result = simulateAutoTab({
+    destinationAccept: "",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true },
+      { name: "model.sketch", href: "https://chat.example/model.sketch", downloadable: true }
+    ]
+  });
+  assert.deepEqual(result.attached, ["notes.md", "diagram.png"]);
+  assert.deepEqual(result.rejectedByDestination, []);
+  assert.deepEqual(result.heldBack, ["model.sketch"]);
+});
+
+test("auto tab lets an image-only chat take pictures and holds the markdown back", () => {
+  const result = simulateAutoTab({
+    destinationAccept: "image/*",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "photo.jpg", href: "https://chat.example/photo.jpg", downloadable: true },
+      { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true }
+    ]
+  });
+  assert.deepEqual(result.attached, ["diagram.png", "photo.jpg"]);
+  assert.deepEqual(result.rejectedByDestination, ["notes.md"]);
+  assert.match(result.message, /Still passed: diagram\.png, photo\.jpg/);
 });
 
 test("a two-hop exchange forwards twice and then stops on a repeat", () => {

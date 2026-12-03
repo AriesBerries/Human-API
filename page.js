@@ -690,6 +690,15 @@
       });
       return;
     }
+    if (message.type === "filePolicy") {
+      const input = nearestFileInput(composer());
+      sendResponse({
+        ok: true,
+        hasFileInput: Boolean(input),
+        accept: input ? input.getAttribute("accept") || "" : ""
+      });
+      return;
+    }
     if (message.type === "listFiles") {
       sendResponse({ ok: true, files: scanFileCandidates(true) });
       return;

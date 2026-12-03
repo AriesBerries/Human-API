@@ -182,6 +182,91 @@ export function withFileNote(reply, limitations) {
   return `${body}\n\n${note.trim()}`;
 }
 
+const MIME_BY_EXTENSION = {
+  md: "text/markdown",
+  markdown: "text/markdown",
+  txt: "text/plain",
+  pdf: "application/pdf",
+  csv: "text/csv",
+  json: "application/json",
+  html: "text/html",
+  htm: "text/html",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  zip: "application/zip"
+};
+
+export function mimeForExtension(ext) {
+  return MIME_BY_EXTENSION[String(ext || "").toLowerCase()] || "application/octet-stream";
+}
+
+export function destinationAcceptsFile(file, accept) {
+  const raw = String(accept || "").trim().toLowerCase();
+  if (!raw || raw === "*" || raw === "*/*") return true;
+  const ext = fileExtension(file?.name) || fileExtension(file?.href);
+  const declared = String(file?.mime || "").toLowerCase();
+  const mime = declared && declared !== "application/octet-stream" ? declared : mimeForExtension(ext);
+  const tokens = raw.split(",").map((token) => token.trim()).filter(Boolean);
+  if (!tokens.length) return true;
+  return tokens.some((token) => {
+    if (token === "*" || token === "*/*") return true;
+    if (token.startsWith(".")) return token.slice(1) === ext;
+    if (token.endsWith("/*")) return mime.startsWith(token.slice(0, -1));
+    if (token.includes("/")) return token === mime;
+    return token === ext;
+  });
+}
+
+function formatRejectionReason(file, acceptedNames) {
+  const ext = fileExtension(file?.name);
+  const label = ext ? `.${ext}` : "this format";
+  if (acceptedNames.length === 1) {
+    return `The next chat does not accept ${label}. This file was identified and held back. ${acceptedNames[0]} was still passed.`;
+  }
+  if (acceptedNames.length > 1) {
+    return `The next chat does not accept ${label}. This file was identified and held back. Still passed: ${acceptedNames.join(", ")}.`;
+  }
+  return `The next chat does not accept ${label}. This file was identified and held back. No file in an accepted format was left to pass.`;
+}
+
+export function partitionDestinationFiles(files, accept) {
+  const attach = [];
+  const rejected = [];
+  for (const file of files || []) {
+    if (destinationAcceptsFile(file, accept)) attach.push(file);
+    else rejected.push(file);
+  }
+  const acceptedNames = attach.map((file) => file.name);
+  return {
+    attach,
+    limitations: rejected.map((file) => ({
+      name: file.name,
+      reason: formatRejectionReason(file, acceptedNames)
+    }))
+  };
+}
+
+export function simulateAutoTab({ sourceFiles, destinationAccept, reply }) {
+  const plan = planFileHandoff(sourceFiles);
+  const prepared = plan.attach.map((file) => ({
+    ...file,
+    mime: file.mime || mimeForExtension(file.ext)
+  }));
+  const split = partitionDestinationFiles(prepared, destinationAccept);
+  const limitations = [...plan.limitations, ...split.limitations];
+  return {
+    tabA: "A",
+    tabB: "B",
+    attached: split.attach.map((file) => file.name),
+    heldBack: limitations.map((item) => item.name),
+    rejectedByDestination: split.limitations.map((item) => item.name),
+    message: withFileNote(reply || "Reply from tab A.", limitations)
+  };
+}
+
 export function composerBlocksSend(composerText) {
   return normalize(composerText).length > 0;
 }

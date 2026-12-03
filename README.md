@@ -26,7 +26,7 @@ Only until you stop them. The dashboard starts at 4 forwards and will not go pas
 
 ### What happens to files?
 
-A real download is passed to the next chat when it is a standard file, and a markdown file goes first when one is available. A generated file that is only shown on the page, or that is not a standard format, is not attached. The next message includes a markdown note named **File limitation** listing what was left behind.
+A real download is passed to the next chat when it is a standard file, and a markdown file goes first when one is available. A generated file that is only shown on the page, or that is not a standard format, is not attached. Before anything is attached, Human API reads the next chat's file button. A format that button does not accept is named in the message, and every file that button does accept is still passed. The next message includes a markdown note named **File limitation** listing what was left behind and why.
 
 ### Do I need an API key?
 
