@@ -28,6 +28,8 @@ Only until you stop them. The dashboard starts at 4 forwards and will not go pas
 
 A real download is passed to the next chat when it is a standard file, and a markdown file goes first when one is available. A generated file that is only shown on the page, or that is not a standard format, is not attached. Before anything is attached, Human API reads the next chat's file button. A format that button does not accept is named in the message, and every file that button does accept is still passed. The next message includes a markdown note named **File limitation** listing what was left behind and why.
 
+If a file still gets through and the other chat rejects it, that handoff starts over once. The rejected file is named, and only the files that chat left standing are sent again. A second rejection stops the bridge instead of attaching the files another time. A complaint that does not name one of the sent files, when more than one file was sent, is left alone so a good file is not dropped by mistake.
+
 ### Do I need an API key?
 
 No. The extension types into the page the way you would. Each site still applies its own login, usage limit, and terms. It does not bypass a login wall or a rate limit.

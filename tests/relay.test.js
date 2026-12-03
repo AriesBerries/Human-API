@@ -6,6 +6,8 @@ import {
   extractNewReply,
   isNoise,
   planFileHandoff,
+  planRecovery,
+  simulateAccidentalRecovery,
   simulateAutoTab,
   withFileNote
 } from "../relay.js";
@@ -256,6 +258,146 @@ test("auto tab lets an image-only chat take pictures and holds the markdown back
   assert.deepEqual(result.attached, ["diagram.png", "photo.jpg"]);
   assert.deepEqual(result.rejectedByDestination, ["notes.md"]);
   assert.match(result.message, /Still passed: diagram\.png, photo\.jpg/);
+});
+
+const sentFiles = [
+  { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+  { name: "brief.pdf", href: "https://chat.example/brief.pdf", downloadable: true },
+  { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true },
+  { name: "preview.md", href: "", downloadable: false }
+];
+
+test("an accidental file is dropped and the handoff starts over with the files that pass", () => {
+  const result = simulateAccidentalRecovery({
+    originalText: "Here is the write-up.",
+    destinationAccept: "",
+    sourceFiles: sentFiles,
+    agentReply: "I can't accept diagram.png. The other files are fine."
+  });
+  assert.deepEqual(result.first.attached, ["notes.md", "brief.pdf", "diagram.png"]);
+  assert.equal(result.recovery.action, "resend");
+  assert.deepEqual(result.recovery.files.map((file) => file.name), ["notes.md", "brief.pdf"]);
+  assert.deepEqual(result.recovery.rejected, ["diagram.png"]);
+  assert.match(result.recovery.message, /^Here is the write-up\.\n\n## File limitation/);
+  assert.match(result.recovery.message, /\*\*diagram\.png\*\* — The other chat rejected this file after it was sent/);
+  assert.match(result.recovery.message, /Sent again: notes\.md, brief\.pdf/);
+  assert.match(result.recovery.message, /\*\*preview\.md\*\*/);
+  assert.equal(result.recovery.message.match(/## File limitation/g).length, 1);
+});
+
+test("the one rejected file is named and the markdown file is sent again", () => {
+  const result = simulateAccidentalRecovery({
+    originalText: "Notes and a picture.",
+    destinationAccept: "",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "photo.jpg", href: "https://chat.example/photo.jpg", downloadable: true }
+    ],
+    agentReply: "Upload failed for PHOTO.JPG."
+  });
+  assert.equal(result.recovery.action, "resend");
+  assert.deepEqual(result.recovery.files.map((file) => file.name), ["notes.md"]);
+  assert.match(result.recovery.message, /notes\.md was sent again/);
+});
+
+test("a rejection of every sent file starts over as text and does not attach them again", () => {
+  const result = simulateAccidentalRecovery({
+    originalText: "Nothing in this set will open.",
+    destinationAccept: "",
+    sourceFiles: [
+      { name: "notes.md", href: "https://chat.example/notes.md", downloadable: true },
+      { name: "diagram.png", href: "https://chat.example/diagram.png", downloadable: true }
+    ],
+    agentReply: "I cannot accept any of these. None of the files will open."
+  });
+  assert.equal(result.recovery.action, "resend-text");
+  assert.deepEqual(result.recovery.files, []);
+  assert.deepEqual(result.recovery.rejected, ["notes.md", "diagram.png"]);
+  assert.match(result.recovery.message, /No file was left that this chat will pass/);
+});
+
+test("a second rejection stops instead of sending the files again", () => {
+  const result = simulateAccidentalRecovery({
+    originalText: "Here is the write-up.",
+    destinationAccept: "",
+    sourceFiles: sentFiles,
+    agentReply: "I can't accept diagram.png.",
+    secondReply: "I still can't accept notes.md or brief.pdf."
+  });
+  assert.equal(result.recovery.action, "resend");
+  assert.equal(result.followUp.action, "stop");
+  assert.equal(result.followUp.reason, "recovery-limit");
+  assert.deepEqual(result.followUp.files, []);
+  assert.deepEqual(result.followUp.rejected, ["notes.md", "brief.pdf"]);
+});
+
+test("a real answer after the restart is forwarded and the recovery note is not sent back", () => {
+  const result = simulateAccidentalRecovery({
+    originalText: "Here is the write-up.",
+    destinationAccept: "",
+    sourceFiles: sentFiles,
+    agentReply: "I can't accept diagram.png.",
+    secondReply: "The write-up is useful. I would keep the name Span."
+  });
+  assert.equal(result.followUp.action, "forward");
+  assert.equal(result.followUp.message, "The write-up is useful. I would keep the name Span.");
+  const previous = "Earlier history";
+  const current = `${previous}\n\n${result.recovery.message}\n\nThe write-up is useful. I would keep the name Span.`;
+  assert.equal(
+    extractNewReply(previous, current, result.recovery.message),
+    "The write-up is useful. I would keep the name Span."
+  );
+});
+
+test("an unnamed complaint does not drop files when several were sent", () => {
+  const recovery = planRecovery({
+    reply: "Something about this upload failed.",
+    attemptedFiles: [
+      { name: "notes.md" },
+      { name: "diagram.png" }
+    ],
+    priorLimitations: [],
+    retries: 0,
+    originalText: "Here is the write-up."
+  });
+  assert.equal(recovery.action, "forward");
+  assert.deepEqual(recovery.files.map((file) => file.name), ["notes.md", "diagram.png"]);
+});
+
+test("one unnamed rejection starts over without that single file", () => {
+  const recovery = planRecovery({
+    reply: "Unsupported file.",
+    attemptedFiles: [{ name: "photo.jpg" }],
+    priorLimitations: [],
+    retries: 0,
+    originalText: "A picture."
+  });
+  assert.equal(recovery.action, "resend-text");
+  assert.deepEqual(recovery.rejected, ["photo.jpg"]);
+});
+
+test("a shorter name does not take a longer file with it", () => {
+  const recovery = planRecovery({
+    reply: "I can't accept note.md.",
+    attemptedFiles: [{ name: "notes.md" }, { name: "note.md" }, { name: "brief.pdf" }],
+    priorLimitations: [],
+    retries: 0,
+    originalText: "Two notes."
+  });
+  assert.deepEqual(recovery.rejected, ["note.md"]);
+  assert.deepEqual(recovery.files.map((file) => file.name), ["notes.md", "brief.pdf"]);
+});
+
+test("mentioning a sent file without rejecting it leaves the handoff alone", () => {
+  const recovery = planRecovery({
+    reply: "diagram.png is the figure I used, and notes.md reads well.",
+    attemptedFiles: [{ name: "notes.md" }, { name: "diagram.png" }],
+    priorLimitations: [],
+    retries: 0,
+    originalText: "Here is the write-up."
+  });
+  assert.equal(recovery.reason, "not-a-file-rejection");
+  assert.equal(recovery.action, "forward");
 });
 
 test("a two-hop exchange forwards twice and then stops on a repeat", () => {

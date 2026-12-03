@@ -4,6 +4,7 @@ import {
   extractNewReply,
   partitionDestinationFiles,
   planFileHandoff,
+  planRecovery,
   withFileNote
 } from "./relay.js";
 
@@ -28,6 +29,10 @@ function emptySession() {
     pendingText: "",
     pendingDest: null,
     pendingStable: null,
+    attemptedFiles: [],
+    heldLimitations: [],
+    recoveryRetries: 0,
+    recoveryOriginal: "",
     pauseRequested: false,
     stopRequested: false,
     transcript: [],
@@ -38,6 +43,8 @@ function emptySession() {
 let session = emptySession();
 let readyPromise = null;
 let handling = false;
+let carriedFiles = [];
+let pendingPrepared = null;
 
 function whenReady() {
   if (!readyPromise) {
@@ -202,6 +209,8 @@ async function link({ tabA, tabB, maxHops }) {
 
   await quiet(session.tabA);
   await quiet(session.tabB);
+  carriedFiles = [];
+  pendingPrepared = null;
   session = emptySession();
   session.tabA = first.id;
   session.tabB = second.id;
@@ -267,6 +276,12 @@ async function stop() {
     session.expectFrom = null;
     session.stopRequested = false;
     session.pendingText = "";
+    session.attemptedFiles = [];
+    session.heldLimitations = [];
+    session.recoveryRetries = 0;
+    session.recoveryOriginal = "";
+    carriedFiles = [];
+    pendingPrepared = null;
     await saveSession();
     await quiet(session.tabA);
     await quiet(session.tabB);
@@ -322,17 +337,60 @@ async function filesForHandoff(sourceId, destId) {
   }
 }
 
-async function deliver(destId, sourceId, text) {
+function resolveCarried(files) {
+  return (files || []).map((file) => {
+    const cached = carriedFiles.find((item) => item.name === file.name && item.base64);
+    return cached || file;
+  });
+}
+
+async function deliver(destId, sourceId, text, prepared) {
   session.status = "sending";
   session.pendingText = text;
   session.pendingDest = destId;
+  pendingPrepared = prepared || null;
   await saveSession();
 
-  const handoff = await filesForHandoff(sourceId, destId);
-  const outbound = withFileNote(text, handoff.limitations);
+  const handoff = prepared
+    ? { files: resolveCarried(prepared.files || []), limitations: [...(prepared.limitations || [])] }
+    : await filesForHandoff(sourceId, destId);
+  let files = handoff.files;
+  if (prepared && files.some((file) => !file.base64)) {
+    try {
+      const read = await sendToTab(sourceId, { type: "readFiles", files });
+      const fresh = new Map((read?.files || []).map((file) => [file.name, file]));
+      const alreadyNoted = new Set((read?.limitations || []).map((item) => item.name));
+      const kept = [];
+      for (const file of files) {
+        if (file.base64) {
+          kept.push(file);
+          continue;
+        }
+        const again = fresh.get(file.name);
+        if (again?.base64) kept.push(again);
+        else if (!alreadyNoted.has(file.name)) {
+          handoff.limitations.push({
+            name: file.name,
+            reason: "The handoff started over, but this file could not be read again."
+          });
+        }
+      }
+      files = kept;
+      handoff.limitations.push(...(read?.limitations || []));
+    } catch (error) {
+      handoff.limitations.push({
+        name: "file",
+        reason: "The handoff started over, but the source tab closed before the passing files could be read again."
+      });
+      files = [];
+    }
+  }
+  const outbound = prepared && files.length === (prepared.files || []).length
+    ? prepared.message
+    : withFileNote(text, handoff.limitations);
   let result;
   try {
-    result = await sendToTab(destId, { type: "sendText", text: outbound, files: handoff.files });
+    result = await sendToTab(destId, { type: "sendText", text: outbound, files });
   } catch (error) {
     session.status = "stopped";
     session.reason = "tab-closed";
@@ -365,11 +423,25 @@ async function deliver(destId, sourceId, text) {
   }
 
   const sentText = result.sentText || outbound;
-  session.hopCount += 1;
+  const attachedNames = new Set((result.filesAttached || []).map((name) => String(name).toLowerCase()));
+  const carried = files.filter((file) => attachedNames.has(String(file.name).toLowerCase()));
+  carriedFiles = carried;
+  session.attemptedFiles = carried.map(({ name, href, mime }) => ({
+    name,
+    href: href || "",
+    mime: mime || ""
+  }));
+  session.heldLimitations = handoff.limitations;
+  if (!prepared) {
+    session.recoveryRetries = 0;
+    session.recoveryOriginal = text;
+  }
+  if (!prepared || prepared.countsAsHop !== false) session.hopCount += 1;
   session.lastForwarded = sentText;
   session.insertedByTab[destId] = sentText;
   session.pendingText = "";
   session.pendingDest = null;
+  pendingPrepared = null;
   session.transcript = [
     ...session.transcript,
     {
@@ -378,7 +450,8 @@ async function deliver(destId, sourceId, text) {
       to: titleFor(destId),
       text: sentText,
       files: result.filesAttached || [],
-      heldBack: handoff.limitations.map((item) => item.name)
+      heldBack: handoff.limitations.map((item) => item.name),
+      recovered: Boolean(prepared)
     }
   ].slice(-30);
 
@@ -392,11 +465,22 @@ async function deliver(destId, sourceId, text) {
     return;
   }
 
-  if (session.stopRequested || session.hopCount >= session.maxHops) {
+  if (session.stopRequested) {
     session.status = "stopped";
-    session.reason = session.stopRequested ? "stopped" : "hop-limit";
+    session.reason = "stopped";
     session.expectFrom = null;
     session.stopRequested = false;
+    session.pauseRequested = false;
+    await saveSession();
+    await quiet(session.tabA);
+    await quiet(session.tabB);
+    return;
+  }
+  const waitingToRecover = session.hopCount >= session.maxHops && session.attemptedFiles.length > 0 && !session.recoveryRetries;
+  if (session.hopCount >= session.maxHops && !waitingToRecover) {
+    session.status = "stopped";
+    session.reason = "hop-limit";
+    session.expectFrom = null;
     session.pauseRequested = false;
     await saveSession();
     await quiet(session.tabA);
@@ -432,6 +516,42 @@ async function processStable(tabId, previous, current) {
     }
     return;
   }
+  if (!reply || handling) return;
+
+  const recovery = planRecovery({
+    reply,
+    attemptedFiles: session.attemptedFiles || [],
+    priorLimitations: session.heldLimitations || [],
+    retries: session.recoveryRetries || 0,
+    originalText: session.recoveryOriginal || ""
+  });
+  if (recovery.action === "resend" || recovery.action === "resend-text") {
+    handling = true;
+    session.recoveryRetries += 1;
+    try {
+      await deliver(tabId, otherTab(tabId), session.recoveryOriginal, {
+        files: recovery.files,
+        limitations: recovery.limitations,
+        message: recovery.message,
+        countsAsHop: false
+      });
+    } finally {
+      handling = false;
+    }
+    return;
+  }
+  if (recovery.action === "stop") {
+    session.status = "stopped";
+    session.reason = recovery.reason;
+    session.pendingStable = null;
+    session.attemptedFiles = [];
+    carriedFiles = [];
+    await saveSession();
+    await quiet(session.tabA);
+    await quiet(session.tabB);
+    return;
+  }
+
   if (!reply || handling) return;
 
   handling = true;
@@ -500,7 +620,7 @@ async function onMarked(tab, kind, selector) {
     const source = otherTab(dest);
     session.status = "watching";
     session.reason = "";
-    await deliver(dest, source, text);
+    await deliver(dest, source, text, pendingPrepared);
     return;
   }
 

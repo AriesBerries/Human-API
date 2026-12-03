@@ -14,7 +14,8 @@ const REASONS = {
   "insert-failed": "Could not type into that chat box. Use Pick boxes, then click the message list and the text box.",
   "tab-closed": "Stopped because a linked tab closed.",
   paused: "Paused. Resume continues from the next finished reply.",
-  stopped: "Stopped."
+  stopped: "Stopped.",
+  "recovery-limit": "Stopped because the other chat rejected the files again. The files that pass were already sent once."
 };
 
 function tabLabel(tab) {
@@ -157,6 +158,12 @@ function render(state) {
       held.className = "route";
       held.textContent = `Held back: ${entry.heldBack.join(", ")}`;
       item.append(held);
+    }
+    if (entry.recovered) {
+      const again = document.createElement("p");
+      again.className = "route";
+      again.textContent = "Started over with the files that pass.";
+      item.append(again);
     }
     log.appendChild(item);
   }

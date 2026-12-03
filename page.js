@@ -467,6 +467,7 @@
         }
         files.push({
           name: item.name,
+          href: item.href,
           mime: blob.type || "application/octet-stream",
           base64: await blobToBase64(blob)
         });

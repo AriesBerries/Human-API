@@ -263,8 +263,160 @@ export function simulateAutoTab({ sourceFiles, destinationAccept, reply }) {
     attached: split.attach.map((file) => file.name),
     heldBack: limitations.map((item) => item.name),
     rejectedByDestination: split.limitations.map((item) => item.name),
+    limitations,
     message: withFileNote(reply || "Reply from tab A.", limitations)
   };
+}
+
+const REJECTION_CUES = [
+  "reject",
+  "not supported",
+  "unsupported",
+  "not allowed",
+  "invalid file",
+  "invalid format",
+  "won't open",
+  "will not open",
+  "unable to upload",
+  "unable to read",
+  "could not upload",
+  "couldn't upload",
+  "failed to upload",
+  "upload failed",
+  "does not accept",
+  "doesn't accept",
+  "cannot accept",
+  "can't accept",
+  "do not accept",
+  "don't accept",
+  "does not support",
+  "doesn't support",
+  "cannot read",
+  "can't read",
+  "too large"
+];
+
+export function mentionsFileName(text, name) {
+  const haystack = String(text || "");
+  const needle = String(name || "").trim();
+  if (!needle) return false;
+  const lowerHaystack = haystack.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  let from = 0;
+  while (from < lowerHaystack.length) {
+    const at = lowerHaystack.indexOf(lowerNeedle, from);
+    if (at < 0) return false;
+    const before = at === 0 ? "" : haystack[at - 1];
+    const afterAt = at + needle.length;
+    const after = haystack[afterAt] || "";
+    const beforeOk = !before || !/[A-Za-z0-9_.-]/.test(before);
+    let afterOk = !after || /[\s,;:)'"\]>]/.test(after);
+    if (!afterOk && after === ".") {
+      const next = haystack[afterAt + 1] || "";
+      afterOk = !next || /[\s,;:)'"\]>]/.test(next);
+    }
+    if (beforeOk && afterOk) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+export function classifyFileRejection(reply, attemptedFiles) {
+  const files = Array.isArray(attemptedFiles) ? attemptedFiles.filter((file) => file?.name) : [];
+  const text = String(reply || "");
+  const lower = text.toLowerCase();
+  const cue = REJECTION_CUES.some((phrase) => lower.includes(phrase));
+  if (!cue || !files.length) return { rejected: [], passing: files.slice() };
+
+  const named = files.filter((file) => mentionsFileName(text, file.name));
+  const rejectsAll = /\b(all|every|each) files?\b/i.test(text) || /\bnone of (the |these )?files\b/i.test(text);
+  let rejected = named;
+  if (!rejected.length && (rejectsAll || files.length === 1)) rejected = files.slice();
+  const rejectedNames = new Set(rejected.map((file) => file.name.toLowerCase()));
+  return {
+    rejected,
+    passing: files.filter((file) => !rejectedNames.has(file.name.toLowerCase()))
+  };
+}
+
+function recoveryReason(file, passingNames) {
+  if (passingNames.length === 1) {
+    return `The other chat rejected this file after it was sent. The handoff started over without it. ${passingNames[0]} was sent again.`;
+  }
+  if (passingNames.length > 1) {
+    return `The other chat rejected this file after it was sent. The handoff started over without it. Sent again: ${passingNames.join(", ")}.`;
+  }
+  return "The other chat rejected this file after it was sent. The handoff started over with the text only. No file was left that this chat will pass.";
+}
+
+export function planRecovery({ reply, attemptedFiles, priorLimitations, retries, originalText }) {
+  const attempt = Array.isArray(attemptedFiles) ? attemptedFiles : [];
+  const classified = classifyFileRejection(reply, attempt);
+  if (!classified.rejected.length) {
+    return {
+      action: "forward",
+      reason: "not-a-file-rejection",
+      files: attempt,
+      rejected: [],
+      limitations: priorLimitations || [],
+      message: String(reply || "").trim()
+    };
+  }
+  if ((retries || 0) >= 1) {
+    return {
+      action: "stop",
+      reason: "recovery-limit",
+      files: [],
+      rejected: classified.rejected.map((file) => file.name),
+      limitations: priorLimitations || [],
+      message: String(originalText || "").trim()
+    };
+  }
+  const passingNames = classified.passing.map((file) => file.name);
+  const limitations = [
+    ...(priorLimitations || []),
+    ...classified.rejected.map((file) => ({
+      name: file.name,
+      reason: recoveryReason(file, passingNames)
+    }))
+  ];
+  return {
+    action: classified.passing.length ? "resend" : "resend-text",
+    reason: "recovered",
+    files: classified.passing,
+    rejected: classified.rejected.map((file) => file.name),
+    limitations,
+    message: withFileNote(originalText || "", limitations)
+  };
+}
+
+export function simulateAccidentalRecovery({
+  sourceFiles,
+  destinationAccept,
+  agentReply,
+  originalText,
+  secondReply
+}) {
+  const first = simulateAutoTab({ sourceFiles, destinationAccept, reply: originalText });
+  const byName = new Map((sourceFiles || []).map((file) => [file.name, file]));
+  const attempted = first.attached.map((name) => ({ ...(byName.get(name) || {}), name }));
+  const recovery = planRecovery({
+    reply: agentReply,
+    attemptedFiles: attempted,
+    priorLimitations: first.limitations,
+    retries: 0,
+    originalText
+  });
+  const followUp = secondReply
+    ? planRecovery({
+        reply: secondReply,
+        attemptedFiles: recovery.files,
+        priorLimitations: recovery.limitations,
+        retries: recovery.action === "resend" || recovery.action === "resend-text" ? 1 : 0,
+        originalText
+      })
+    : null;
+  return { first, recovery, followUp };
 }
 
 export function composerBlocksSend(composerText) {
